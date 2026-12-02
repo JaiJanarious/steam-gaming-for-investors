@@ -35,23 +35,38 @@ The SteamSpy request needs an internet connection, and its data changes over tim
 
 ## Example output
 
-These tables are from a run of the notebook.
+# **Sub-Question 2: Release Consistency**
 
-**Sub-question 1: popularity (SteamSpy top 100)**
+This cell goes through each developer that passed the popularity filter and collects the release years of its games from `steam_games.csv`. It counts those games and, for developers with at least two, averages the gaps in years between consecutive releases. A smaller gap means faster releases, and the table is sorted so the fastest releasers appear first.
 
-| developer | top100_game_count | avg_popularity_score |
-|---|---|---|
-| Valve | 11 | 0.211 |
-| Facepunch Studios | 2 | 0.151 |
-| Bohemia Interactive | 2 | 0.085 |
-| CD PROJEKT RED | 2 | 0.074 |
-| FromSoftware, Inc. | 3 | 0.054 |
-| CAPCOM Co., Ltd. | 3 | 0.052 |
-| Wargaming Group Limited | 3 | 0.035 |
-| Endnight Games Ltd | 2 | 0.034 |
-| DICE | 2 | 0.026 |
+```python
+def release_gaps(self):
+    """Sub-question 2: average years between each studio's releases in the CSV."""
+    for developer, stats in self.developer_stats.items():
+        years = self.games.loc[self.games["developers"] == developer, "release_year"].sort_values()
+        stats["csv_game_count"] = len(years)
+        if len(years) >= 2:
+            stats["avg_release_gap_years"] = round(float(years.diff().dropna().mean()), 2)
+        else:
+            stats["avg_release_gap_years"] = None  # a gap needs 2+ games
+    return self.developer_stats
 
-**Sub-question 2: consistency (sorted by fastest releases)**
+
+StudioAnalyzer.release_gaps = release_gaps  # attach to the class
+
+analyzer.release_gaps()  # run Sub-question 2
+
+step2_table = (
+    pd.DataFrame.from_dict(analyzer.developer_stats, orient="index")[
+        ["top100_game_count", "avg_popularity_score", "csv_game_count", "avg_release_gap_years"]
+    ]
+    .rename_axis("developer")
+    .sort_values("avg_release_gap_years")
+)
+step2_table
+```
+
+**Output**
 
 | developer | top100_game_count | avg_popularity_score | csv_game_count | avg_release_gap_years |
 |---|---|---|---|---|
@@ -64,20 +79,6 @@ These tables are from a run of the notebook.
 | Bohemia Interactive | 2 | 0.085 | 3 | 5.00 |
 | Endnight Games Ltd | 2 | 0.034 | 2 | 6.00 |
 | Facepunch Studios | 2 | 0.151 | 2 | 12.00 |
-
-**Sub-question 3: ratings (sorted by highest rating)**
-
-| developer | reviewed_game_count | total_reviews | weighted_pct_positive |
-|---|---|---|---|
-| Endnight Games Ltd | 2 | 739,121 | 92.7 |
-| FromSoftware, Inc. | 6 | 1,399,311 | 92.3 |
-| Facepunch Studios | 2 | 1,978,866 | 91.5 |
-| CD PROJEKT RED | 3 | 1,507,265 | 90.5 |
-| CAPCOM Co., Ltd. | 16 | 1,211,791 | 86.7 |
-| Valve | 8 | 12,579,456 | 85.4 |
-| Bohemia Interactive | 3 | 585,603 | 81.6 |
-| Wargaming Group Limited | 3 | 375,628 | 79.0 |
-| DICE | 5 | 711,872 | 69.0 |
 
 ## Limitations
 
