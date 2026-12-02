@@ -1,4 +1,4 @@
-# Gaming for Investors
+# Dividends from Devs
 
 My app helps investors decide which game studios to invest in by checking how popular each developer's games are, how often it releases new games, and how well players rate its work.
 
@@ -14,10 +14,10 @@ The app answers three sub-questions with pandas, then uses the Gemini API to wri
 
 | # | Sub-question | How the app answers it |
 |---|---|---|
-| 1 | **Success:** which developers make the most popular games? | Pulls the top 100 games of all time from SteamSpy and scores each one from 0 to 1 using concurrent users, average playtime, and owners. Averages the scores for developers with 2+ games in the top 100 (`avg_popularity_score`). |
-| 2 | **Consistency:** how often does each developer release games? | Finds the gap in years between each developer's consecutive releases in `steam_games.csv` and averages them (`avg_release_gap_years`). A gap of 0.25 means about four games a year. |
-| 3 | **Ratings:** which developers consistently get well-reviewed games? | Computes each developer's review-weighted percent positive across its games, so games with more reviews count for more (`weighted_pct_positive`). |
-| Conclusion | **Thesis:** what are each studio's strengths and risks? | Sends the studio's numbers to Gemini, which writes a short bull pitch and bear pitch. |
+| 1 | **Popularity:** which developers are creating successful games? | Pulls the top 100 games of all time from SteamSpy and scores each one from 0 to 1 using concurrent users, average playtime, and owners. Averages the scores for developers with 2+ games in the top 100 (`avg_popularity_score`). |
+| 2 | **Releases:** what is the average release rate, and which developers produce at or above it? | Finds the average gap in years between each developer's consecutive releases in `steam_games.csv` (`avg_release_gap_years`). The market benchmark is the average gap across every developer in the CSV with 2+ games. A developer is at or above market pace if its gap is at or below that benchmark (`at_or_above_market_pace`). A gap of 0.25 means about four games a year. |
+| 3 | **Ratings:** what developers are consistently putting out highly rated content? | Computes each developer's review-weighted percent positive across its games that have at least one review, so games with more reviews count for more (`weighted_pct_positive`). |
+| Conclusion | **Thesis:** what are the strengths and weaknesses of each shortlisted firm? | Sends the studio's numbers to Gemini, which writes a short bull pitch and bear pitch. |
 
 ## Data
 
@@ -35,50 +35,51 @@ The SteamSpy request needs an internet connection, and its data changes over tim
 
 ## Example output
 
-# **Sub-Question 2: Release Consistency**
+These tables come from a saved run of the notebook. Each table shows a subset of the columns the cell prints. The Gemini pitch is not part of the saved output, so it is not shown here.
 
-This cell goes through each developer that passed the popularity filter and collects the release years of its games from `steam_games.csv`. It counts those games and, for developers with at least two, averages the gaps in years between consecutive releases. A smaller gap means faster releases, and the table is sorted so the fastest releasers appear first.
+### Sub-question 1: Popularity
 
-```python
-def release_gaps(self):
-    """Sub-question 2: average years between each studio's releases in the CSV."""
-    for developer, stats in self.developer_stats.items():
-        years = self.games.loc[self.games["developers"] == developer, "release_year"].sort_values()
-        stats["csv_game_count"] = len(years)
-        if len(years) >= 2:
-            stats["avg_release_gap_years"] = round(float(years.diff().dropna().mean()), 2)
-        else:
-            stats["avg_release_gap_years"] = None  # a gap needs 2+ games
-    return self.developer_stats
+| developer | top100_game_count | avg_popularity_score |
+|---|---|---|
+| Valve | 11 | 0.211 |
+| Facepunch Studios | 2 | 0.151 |
+| Bohemia Interactive | 2 | 0.085 |
+| CD PROJEKT RED | 2 | 0.074 |
+| FromSoftware, Inc. | 3 | 0.054 |
+| CAPCOM Co., Ltd. | 3 | 0.052 |
+| Wargaming Group Limited | 3 | 0.035 |
+| Endnight Games Ltd | 2 | 0.034 |
+| DICE | 2 | 0.026 |
 
+### Sub-question 2: Releases
 
-StudioAnalyzer.release_gaps = release_gaps  # attach to the class
+Market average gap: 3.46 years
 
-analyzer.release_gaps()  # run Sub-question 2
+| developer | csv_game_count | avg_release_gap_years | at_or_above_market_pace |
+|---|---|---|---|
+| DICE | 5 | 0.25 | True |
+| CAPCOM Co., Ltd. | 16 | 0.67 | True |
+| FromSoftware, Inc. | 6 | 1.80 | True |
+| CD PROJEKT RED | 3 | 2.50 | True |
+| Wargaming Group Limited | 3 | 2.50 | True |
+| Valve | 8 | 2.57 | True |
+| Bohemia Interactive | 3 | 5.00 | False |
+| Endnight Games Ltd | 2 | 6.00 | False |
+| Facepunch Studios | 2 | 12.00 | False |
 
-step2_table = (
-    pd.DataFrame.from_dict(analyzer.developer_stats, orient="index")[
-        ["top100_game_count", "avg_popularity_score", "csv_game_count", "avg_release_gap_years"]
-    ]
-    .rename_axis("developer")
-    .sort_values("avg_release_gap_years")
-)
-step2_table
-```
+### Sub-question 3: Ratings
 
-**Output**
-
-| developer | top100_game_count | avg_popularity_score | csv_game_count | avg_release_gap_years |
-|---|---|---|---|---|
-| DICE | 2 | 0.026 | 5 | 0.25 |
-| CAPCOM Co., Ltd. | 3 | 0.052 | 16 | 0.67 |
-| FromSoftware, Inc. | 3 | 0.054 | 6 | 1.80 |
-| CD PROJEKT RED | 2 | 0.074 | 3 | 2.50 |
-| Wargaming Group Limited | 3 | 0.035 | 3 | 2.50 |
-| Valve | 11 | 0.211 | 8 | 2.57 |
-| Bohemia Interactive | 2 | 0.085 | 3 | 5.00 |
-| Endnight Games Ltd | 2 | 0.034 | 2 | 6.00 |
-| Facepunch Studios | 2 | 0.151 | 2 | 12.00 |
+| developer | reviewed_game_count | total_reviews | weighted_pct_positive |
+|---|---|---|---|
+| Endnight Games Ltd | 2 | 739,121 | 92.7 |
+| FromSoftware, Inc. | 6 | 1,399,311 | 92.3 |
+| Facepunch Studios | 2 | 1,978,866 | 91.5 |
+| CD PROJEKT RED | 3 | 1,507,265 | 90.5 |
+| CAPCOM Co., Ltd. | 16 | 1,211,791 | 86.7 |
+| Valve | 8 | 12,579,456 | 85.4 |
+| Bohemia Interactive | 3 | 585,603 | 81.6 |
+| Wargaming Group Limited | 3 | 375,628 | 79.0 |
+| DICE | 5 | 711,872 | 69.0 |
 
 ## Limitations
 
@@ -97,8 +98,8 @@ step2_table
 
 - **I used AI tools:** Yes
 - **Tools:** Claude
-- **What I asked:** I wrote each idea, then used Claude Code to develop the best ones into a draft. I used code from the class to make a first draft, then had Claude make it more efficient. Along the way I learned new functions and techniques, such as `groupby`.
-- **What I designed and wrote entirely myself:** the project idea and the recommendation.
+- **What I asked:** I used code from the class to make a first draft, then had Claude make it more efficient. Along the way I learned new functions and techniques, such as `groupby`.
+- **What I designed and wrote entirely myself:** the project idea, the sub-questions, and the recommendation.
 - **I understand every line of code I am submitting:** Yes
 
 ## Author
